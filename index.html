@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>PAC - COMANDO OPERACIONAL</title>
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        body { font-family: system-ui, sans-serif; background-color: #020617; color: white; margin: 0; }
+        input, select { color: #000 !important; background-color: #fff !important; outline: none; }
+        .logo-glow { filter: drop-shadow(0 0 15px rgba(59, 130, 246, 0.8)); border-radius: 50%; }
+        .fade-in { animation: fadeIn 0.4s ease-out; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+        const CODIGO_OPERACIONAL = "COERJ2026";
+        const URL_LOGO = "https://i.postimg.cc/8P8fP4zP/Screenshot-20251203-230517-1.jpg";
+
+        function App() {
+            const [view, setView] = useState("home");
+            const [user, setUser] = useState(() => JSON.parse(localStorage.getItem("pac_user") || "null"));
+            const [chamados, setChamados] = useState(() => JSON.parse(localStorage.getItem("pac_chamados") || "[]"));
+            const [activeTab, setActiveTab] = useState("lista");
+
+            useEffect(() => {
+                if (window.lucide) window.lucide.createIcons();
+                localStorage.setItem("pac_chamados", JSON.stringify(chamados));
+            }, [view, chamados, activeTab]);
+
+            const abrirMaps = (end) => window.open(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(end)}`, '_blank');
+
+            const avancarEtapa = (c) => {
+                let lista = [...chamados];
+                const i = lista.findIndex(x => x.id === c.id);
+                const base = "Base PAC Rio de Janeiro";
+
+                if (c.status === "Aguardando") {
+                    lista[i].status = "Em Trânsito";
+                    abrirMaps(c.origem);
+                } else if (c.status === "Em Trânsito") {
+                    lista[i].status = "No Destino";
+                    abrirMaps(c.destino);
+                } else if (c.status === "No Destino") {
+                    lista[i].status = "Retornando";
+                    abrirMaps(base);
+                } else {
+                    lista = lista.filter(x => x.id !== c.id);
+                }
+                setChamados(lista);
+            };
+
+            const novoChamado = (e) => {
+                e.preventDefault();
+                const f = e.target;
+                const n = {
+                    id: Date.now(),
+                    paciente: f.paciente.value,
+                    acompanhante: f.acompanhante.value,
+                    data: f.data.value,
+                    hora: f.hora.value,
+                    origem: f.origem.value,
+                    destino: f.destino.value,
+                    status: "Aguardando"
+                };
+                setChamados([n, ...chamados]);
+                setActiveTab("lista");
+                alert("Solicitação enviada com sucesso!");
+            };
+
+            // TELA DE CADASTRO
+            if (view === "cadastro") return (
+                <div className="min-h-screen flex items-center justify-center p-6 bg-slate-900 fade-in">
+                    <div className="bg-white p-8 rounded-[2rem] w-full max-w-xs space-y-4 text-slate-900">
+                        <h2 className="text-center font-black uppercase text-sm">Registro PAC</h2>
+                        <input placeholder="Nome" className="w-full p-4 bg-slate-100 rounded-xl font-bold" id="regNome" />
+                        <select className="w-full p-4 bg-slate-100 rounded-xl font-bold" id="regRole" onChange={(e)=> {
+                            document.getElementById('divCode').style.display = e.target.value === "Paciente" ? 'none' : 'block';
+                        }}>
+                            <option value="Paciente">Paciente</option>
+                            <option value="Socorrista">Socorrista</option>
+                            <option value="Agente PAC">Agente PAC</option>
+                        </select>
+                        <div id="divCode" style={{display: 'none'}}>
+                            <input placeholder="Código de Comando" className="w-full p-4 border-2 border-blue-500 rounded-xl font-bold" id="regCode" />
+                        </div>
+                        <button onClick={() => {
+                            const nome = document.getElementById('regNome').value;
+                            const role = document.getElementById('regRole').value;
+                            const code = document.getElementById('regCode').value;
+                            if(!nome) return alert("Digite seu nome");
+                            if(role !== "Paciente" && code !== CODIGO_OPERACIONAL) return alert("Código Inválido");
+                            const d = { nome, role };
+                            localStorage.setItem("pac_user", JSON.stringify(d));
+                            setUser(d); setView("home");
+                        }} className="w-full bg-blue-600 text-white p-4 rounded-xl font-black uppercase">Entrar</button>
+                    </div>
+                </div>
+            );
+
+            // TELA HOME
+            if (view === "home") return (
+                <div className="min-h-screen flex flex-col items-center justify-center p-8 text-center fade-in">
+                    <img src={URL_LOGO} className="w-32 h-32 mb-6 logo-glow" />
+                    <h1 className="text-2xl font-black uppercase leading-tight">PATRULHA AÉREA CIVIL</h1>
+                    <p className="text-[10px] text-blue-400 font-bold mb-12 tracking-[0.2em] uppercase">Comando Rio de Janeiro</p>
+                    
+                    <div className="w-full max-w-xs space-y-4">
+                        <button onClick={() => { if(user?.role==='Paciente'||user?.role==='Agente PAC') {setView("app"); setActiveTab("novo");} else alert("Acesso restrito");}} className="w-full bg-emerald-600 p-6 rounded-2xl font-black uppercase text-xs shadow-xl flex items-center justify-center gap-3">
+                            <i data-lucide="ambulance"></i> Solicitar Transporte
+                        </button>
+                        
+                        <button onClick={() => { if(user?.role==='Socorrista') {setView("app"); setActiveTab("lista");} else alert("Acesso restrito");}} className="w-full bg-red-600 p-6 rounded-2xl font-black uppercase text-xs shadow-xl flex items-center justify-center gap-3">
+                            <i data-lucide="shield"></i> Área Socorrista
+                        </button>
+
+                        <button onClick={() => { if(user?.role==='Agente PAC') {setView("app"); setActiveTab("lista");} else alert("Acesso restrito");}} className="w-full bg-blue-700 p-6 rounded-2xl font-black uppercase text-xs shadow-xl flex items-center justify-center gap-3">
+                            <i data-lucide="award"></i> Painel Agente
+                        </button>
+
+                        <button onClick={() => setView("cadastro")} className="w-full text-slate-500 text-[10px] font-bold uppercase mt-12 underline">
+                            {user ? `Logado como: ${user.nome} (Sair)` : "Fazer Cadastro"}
+                        </button>
+                    </div>
+                </div>
+            );
+
+            // TELA APP (LISTA E FORMULÁRIO)
+            return (
+                <div className="min-h-screen bg-slate-50 flex flex-col text-slate-900">
+                    <header className="bg-slate-950 p-4 flex justify-between items-center text-white border-b-2 border-blue-600">
+                        <button onClick={() => setView("home")} className="p-2 bg-slate-800 rounded-lg"><i data-lucide="chevron-left"></i></button>
+                        <span className="font-black text-[10px] uppercase tracking-widest">{user?.role}</span>
+                        <img src={URL_LOGO} className="w-8 h-8 rounded-full" />
+                    </header>
+
+                    <main className="flex-1 p-4 overflow-y-auto">
+                        {activeTab === "lista" && (
+                            <div className="space-y-4">
+                                {chamados.map(c => (
+                                    <div key={c.id} className="bg-white p-5 rounded-2xl shadow-md border-l-8 border-blue-600 fade-in">
+                                        <div className="flex justify-between text-[9px] font-black mb-3 uppercase text-blue-600">
+                                            <span>STATUS: {c.status}</span>
+                                            <span>{c.data} - {c.hora}</span>
+                                        </div>
+                                        <p className="font-black text-xl uppercase mb-1">{c.paciente}</p>
+                                        <p className="text-[10px] font-bold text-slate-400 uppercase mb-4">Acompanhante: {c.acompanhante || "Nenhum"}</p>
+                                        
+                                        <div className="space-y-2 text-[11px] font-bold border-t pt-3">
+                                            <p className="flex items-start gap-2 text-slate-600"><i data-lucide="map-pin" className="w-4 h-4 text-red-500"></i> {c.origem}</p>
+                                            <p className="flex items-start gap-2 text-slate-600"><i data-lucide="arrow-right-circle" className="w-4 h-4 text-emerald-500"></i> {c.destino}</p>
+                                        </div>
+
+                                        {user.role === "Socorrista" && (
+                                            <button onClick={() => avancarEtapa(c)} className="w-full mt-5 bg-slate-900 text-white py-4 rounded-xl font-black text-[11px] uppercase flex items-center justify-center gap-2">
+                                                <i data-lucide="navigation"></i> {c.status === "Aguardando" ? "Iniciar Missão" : "Próxima Etapa"}
+                                            </button>
+                                        )}
+                                        {user.role === "Agente PAC" && (
+                                            <button onClick={() => setChamados(chamados.filter(x => x.id !== c.id))} className="w-full mt-4 text-red-500 font-bold text-[10px] uppercase pt-2 border-t">Excluir Chamado</button>
+                                        )}
+                                    </div>
+                                ))}
+                                {chamados.length === 0 && <p className="text-center py-20 text-slate-300 font-black uppercase text-xs tracking-widest">Sem solicitações</p>}
+                            </div>
+                        )}
+
+                        {activeTab === "novo" && (
+                            <form onSubmit={novoChamado} className="bg-white p-6 rounded-[2rem] shadow-xl space-y-4">
+                                <h3 className="font-black uppercase text-xs text-blue-700 text-center mb-2 tracking-widest">Solicitar Transporte</h3>
+                                <input name="paciente" placeholder="NOME DO PACIENTE" required className="w-full p-4 bg-slate-50 rounded-xl font-bold text-xs" />
+                                <input name="acompanhante" placeholder="NOME DO ACOMPANHANTE" className="w-full p-4 bg-slate-50 rounded-xl font-bold text-xs" />
+                                
+                                <div className="grid grid-cols-2 gap-3">
+                                    <div className="space-y-1">
+                                        <label className="text-[8px] font-black ml-2 uppercase text-slate-400">Data</label>
+                                        <input type="date" name="data" required className="w-full p-3 bg-slate-50 rounded-xl font-bold text-xs" />
+                                    </div>
+                                    <div className="space-y-1">
+                                        <label className="text-[8px] font-black ml-2 uppercase text-slate-400">Hora</label>
+                                        <input type="time" name="hora" required className="w-full p-3 bg-slate-50 rounded-xl font-bold text-xs" />
+                                    </div>
+                                </div>
+
+                                <input name="origem" placeholder="ENDEREÇO DE BUSCA" required className="w-full p-4 bg-slate-50 rounded-xl font-bold text-xs" />
+                                <input name="destino" placeholder="HOSPITAL DE DESTINO" required className="w-full p-4 bg-slate-50 rounded-xl font-bold text-xs" />
+                                <button className="w-full bg-blue-600 text-white p-5 rounded-2xl font-black uppercase text-xs shadow-lg mt-4">Confirmar Pedido</button>
+                            </form>
+                        )}
+                    </main>
+
+                    <nav className="p-4 bg-white border-t flex justify-around">
+                        <button onClick={() => setActiveTab("lista")} className={activeTab === 'lista' ? 'text-blue-600' : 'text-slate-300'}><i data-lucide="list"></i></button>
+                        {(user.role === "Agente PAC" || user.role === "Paciente") && (
+                            <button onClick={() => setActiveTab("novo")} className={activeTab === 'novo' ? 'text-blue-600' : 'text-slate-300'}><i data-lucide="plus-circle"></i></button>
+                        )}
+                    </nav>
+                </div>
+            );
+        }
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
